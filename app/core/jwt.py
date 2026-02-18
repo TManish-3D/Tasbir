@@ -16,3 +16,6 @@ def verify_token(token: str):
     except JWTError:
         return None
     
+def decode_token(token: str):
+    return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+    

@@ -1,7 +1,7 @@
 
 from fastapi import APIRouter,Depends,status
-from ..services.users import register_user,login_user,get_user
-from ..schemas.users import UserOut,UserCreate,TokenSchema,LoginSchema
+from ..services.users import register_user,login_user,get_user,logout_user,refresh_access_token
+from ..schemas.users import UserOut,UserCreate,TokenSchema,LoginSchema,LogoutRequest,RefreshRequest
 from ..database import get_db
 from sqlalchemy.orm import Session
 
@@ -30,6 +30,14 @@ def register_new_user(request:Request,email: str = Form(...),
 @router.post("/login", response_model=TokenSchema)
 def login(request: LoginSchema, db: Session = Depends(get_db)):
     return login_user(db, request.email, request.password)
+#logout
 
-    
+@router.post("/logout")
+def logout(payload: LogoutRequest, db: Session = Depends(get_db)):
+    return logout_user(db, payload.refresh_token)
+
+@router.post("/refresh", response_model=TokenSchema)
+def refresh(payload: RefreshRequest, db: Session = Depends(get_db)):
+    new_token = refresh_access_token(db, payload.refresh_token)
+    return {"access_token": new_token["access_token"], "refresh_token": payload.refresh_token}
 

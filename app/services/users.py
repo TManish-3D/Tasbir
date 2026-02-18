@@ -3,6 +3,9 @@ from fastapi import HTTPException,status
 from sqlalchemy.orm import Session
 from app.core.security import hash_password,verify_password
 from app.models.users import User
+from datetime import timedelta
+from app.config import settings
+from ..crud.refresh_token import create_refresh_token,revoke_refresh_token,get_refresh_token
 from app.core.jwt import create_access_token
 
 def register_user(db:Session,username:str,email:str,password:str):
@@ -44,4 +47,39 @@ def login_user(db:Session,email:str,password:str):
     token = create_access_token(data={"sub": str(user.id), "email": user.email})
     return {"access_token": token, "token_type": "bearer"}
     
-    
+#Jwt login
+
+def login_user(db: Session, email: str, password: str):
+    user = get_email(db, email)
+    if not user or not verify_password(password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+
+    access_token = create_access_token(
+        data={"sub": str(user.id)}
+    )
+    refresh_token = create_access_token(
+        data={"sub": str(user.id)}
+    )
+
+    create_refresh_token(db, user.id, refresh_token)
+
+    return {"access_token": access_token, "refresh_token": refresh_token}
+
+#logout
+
+def logout_user(db: Session, refresh_token: str):
+    token_obj = get_refresh_token(db, refresh_token)
+    if not token_obj or token_obj.is_revoked:
+        raise HTTPException(status_code=400, detail="Invalid refresh token")
+    revoke_refresh_token(db, token_obj)
+    return {"message": "Logged out successfully"}
+
+def refresh_access_token(db: Session, refresh_token: str):
+    token_obj = get_refresh_token(db, refresh_token)
+    if not token_obj or token_obj.is_revoked:
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
+
+    new_access_token = create_access_token(
+        data={"sub": str(token_obj.user_id)}
+    )
+    return {"access_token": new_access_token}
